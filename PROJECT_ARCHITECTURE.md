@@ -1,162 +1,120 @@
-# Game Recommendation Bot – System & DevOps Architecture
+# System & DevOps Architecture – Game Recommendation Bot (Microsoft Azure)
 
-## 1. Executive Summary
+## 1. Project Overview
 
-The **Game Recommendation Bot (GameGuru)** DevOps Automation and Monitoring project represents an enterprise-grade transition from container-based local orchestration to cloud-native Infrastructure-as-Code (IaC), automated configuration management, and centralized infrastructure observability.
+The **Game Recommendation Bot (GameGuru)** is an interactive, full-stack gaming recommendation platform built using **React 19, Vite, Node.js, Express, and MongoDB**, with **Redis** response caching and the **RAWG Video Games Database API**.
 
-The platform provides intelligent game recommendations tailored to gamer preferences (genres, platforms, and thematic tags) backed by the **RAWG Video Games Database**, utilizing **Redis** for in-memory response caching and **MongoDB** for query persistence.
+The project implements a streamlined, beginner-friendly DevOps automation and monitoring architecture using:
+1. **Terraform**: Cloud Infrastructure Provisioning on **Microsoft Azure** (Ubuntu 24.04 Linux Virtual Machine).
+2. **Ansible**: Automated Server Configuration and Application Deployment.
+3. **Nagios Core**: Real-time Monitoring for Website HTTP Availability and Backend Health.
 
 ---
 
-## 2. High-Level System Architecture
+## 2. High-Level Architecture Diagram
 
 ```mermaid
 flowchart TD
-    subgraph ClientLayer ["Client Layer"]
-        User["End User Browser"]
+    User["End-User Browser"] -->|Port 80 (HTTP)| Nginx["Nginx Web Server & Reverse Proxy"]
+
+    subgraph AzureCloud ["Microsoft Azure Cloud (East US)"]
+        subgraph RG ["Resource Group: rg-gamebot-devops"]
+            subgraph VNet ["Virtual Network: 10.0.0.0/16"]
+                subgraph Subnet ["Subnet: 10.0.1.0/24"]
+                    NIC["Network Interface (NIC)"]
+                    NSG["NSG: Inbound 22, 80, 443\n(Port 5000 Blocked)"]
+                    PIP["Static Public IP"]
+                    
+                    subgraph AzureVM ["Ubuntu 24.04 Linux VM (Standard_B1s)"]
+                        Nginx -->|Serve Static SPA| Frontend["React 19 Frontend (/var/www/gamebot/frontend/dist)"]
+                        Nginx -->|Reverse Proxy /api/ to 127.0.0.1:5000| Backend["Node.js Express API (systemd: gamebot.service)"]
+                        Backend -->|Session History| Mongo[("MongoDB :27017")]
+                        Backend -->|Cache (1 hr TTL)| Redis[("Redis :6379")]
+                    end
+                end
+            end
+        end
     end
 
-    subgraph EdgeLayer ["Web & Reverse Proxy Layer (Ubuntu 24.04)"]
-        Nginx["Nginx Reverse Proxy :80"]
-        StaticReact["Static React 19 Single Page App\n/var/www/gamebot/frontend/dist"]
+    Backend -->|Game Metadata Queries| RAWG["RAWG Video Games Database API"]
+
+    subgraph Observability ["Nagios Core Monitoring Engine"]
+        Check1["1. Website HTTP Check (Port 80)"]
+        Check2["2. Backend Health Check (/health Port 5000)"]
     end
 
-    subgraph AppLayer ["Application Runtime Layer"]
-        NodeAPI["Node.js Express API :5000\nsystemd: gamebot.service"]
-    end
-
-    subgraph DataLayer ["Data & Caching Layer"]
-        RedisDB[("Redis Server :6379\nIn-Memory Cache (TTL 3600s)")]
-        MongoDB[("MongoDB Daemon :27017\nSession History Collection")]
-    end
-
-    subgraph ExternalServices ["External Services"]
-        RAWGAPI["RAWG Video Games Database API\n(api.rawg.io)"]
-    end
-
-    subgraph ObservabilityLayer ["Observability Layer"]
-        NagiosCore["Nagios Core 4.x Monitoring Engine"]
-        Plugins["Nagios Plugins\n(HTTP, TCP, Procs, Disk, Memory, Load)"]
-    end
-
-    User -->|HTTP GET :80| Nginx
-    Nginx -->|Serve SPA| StaticReact
-    User -->|API Calls /api/*| Nginx
-    Nginx -->|Reverse Proxy /api/ to 127.0.0.1:5000| NodeAPI
-    
-    NodeAPI -->|1. Check Cache| RedisDB
-    NodeAPI -->|2. Miss -> Fetch Data| RAWGAPI
-    NodeAPI -->|3. Save Search History| MongoDB
-    NodeAPI -->|4. Store Response (1 hr)| RedisDB
-
-    Plugins -->|Poll Port 80 & /health| Nginx
-    Plugins -->|Poll Port 5000 /health| NodeAPI
-    Plugins -->|TCP Ping Port 27017| MongoDB
-    Plugins -->|Redis Ping Port 6379| RedisDB
-    Plugins -->|Resource Metrics| NagiosCore
+    Check1 -.->|Poll HTTP 200| Nginx
+    Check2 -.->|Poll Status UP| Backend
 ```
 
 ---
 
-## 3. DevOps Continuous Provisioning & Deployment Workflow
+## 3. DevOps Deployment Workflow
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Admin as DevOps Engineer
-    participant Git as GitHub Repository
-    participant TF as Terraform Engine
-    participant AWS as AWS / Cloud Provider
-    participant Ans as Ansible Automation
-    participant Svr as Ubuntu 24.04 Target Host
-    participant Mon as Nagios Core Engine
+    actor Dev as Developer / Student
+    participant CLI as Azure CLI (az)
+    participant TF as Terraform
+    participant Azure as Microsoft Azure
+    participant ANS as Ansible
+    participant VM as Azure Ubuntu 24.04 VM
+    participant NAG as Nagios Core
 
-    Admin->>Git: Commit Application Code & IaC Configs
-    Admin->>TF: terraform init & apply
-    TF->>AWS: Provision VPC, Subnet, SG, & Ubuntu 24.04 EC2
-    AWS-->>TF: Return Public IP & Host Metadata
-    TF-->>Admin: Output Server Public IP Address
-    
-    Admin->>Ans: ansible-playbook playbooks/site.yml
-    Ans->>Svr: Common Role (update apt, security, ufw)
-    Ans->>Svr: Node.js Role (NodeSource LTS v20, npm)
-    Ans->>Svr: Database Roles (MongoDB 7.0 & Redis-Server)
-    Ans->>Svr: Nginx Role (Reverse proxy & site config)
-    Ans->>Svr: Gamebot Role (Sync code, npm build, systemd service)
-    Svr-->>Ans: Application Started & Health Check Verified (HTTP 200)
+    Dev->>CLI: az login && az account show
+    CLI-->>Dev: Active Azure Subscription Confirmed
 
-    Admin->>Mon: Deploy Nagios host & service definitions
-    Mon->>Svr: Continuous polling of 8 critical health checks
-    Mon-->>Admin: Real-time Dashboard & Alert Status
+    Dev->>TF: terraform init && terraform apply
+    TF->>Azure: Provision RG, VNet, Subnet, NSG, Public IP, NIC & VM
+    Azure-->>TF: Azure Infrastructure Provisioned
+    TF-->>Dev: Output: public_ip_address, ssh_connection_command
+
+    Dev->>ANS: Update inventory.ini with Azure Public IP
+    Dev->>ANS: ansible-playbook deploy.yml
+    ANS->>VM: 1. Update apt packages & install git, curl, ufw
+    ANS->>VM: 2. Install Node.js 20.x & npm
+    ANS->>VM: 3. Install Nginx web server
+    ANS->>VM: 4. Clone / sync application code to /var/www/gamebot
+    ANS->>VM: 5. Configure backend .env & install dependencies
+    ANS->>VM: 6. Build React frontend (npm run build)
+    ANS->>VM: 7. Configure Nginx reverse proxy
+    ANS->>VM: 8. Register systemd service (gamebot.service)
+    ANS->>VM: 9. Start & enable Nginx & backend service
+    VM-->>ANS: Game Recommendation Bot is Live!
+
+    Dev->>NAG: Deploy services.cfg to Nagios Core
+    NAG->>VM: Poll Port 80 (Website HTTP) & Port 5000 (/health)
+    NAG-->>Dev: Green "OK" status on Nagios Dashboard
 ```
 
 ---
 
-## 4. Component Deep Dive
+## 4. Microsoft Azure Infrastructure Specification
 
-### 4.1. Infrastructure Layer (Terraform)
-- **Target OS**: Ubuntu 24.04 LTS (Noble Numbat).
-- **Security Group Topology**:
-  - `Port 22`: Restricted to administrator IP CIDR blocks for secure SSH management.
-  - `Port 80`: Ingress for HTTP web traffic (React frontend and Nginx reverse proxy).
-  - `Port 443`: Ingress for TLS/SSL traffic.
-  - `Port 5000`: Internal Node.js API port (proxied via Nginx).
-- **Storage**: 30GB GP3 root block storage with volume encryption enabled.
-- **Modularity**: Fully parameterized via `variables.tf` and `terraform.tfvars`.
+The Terraform configuration in [`terraform/`](file:///C:/Users/amits/OneDrive/Desktop/Devopsca3/terraform/) provisions the 7 required Azure resources:
 
-### 4.2. Configuration Management Layer (Ansible)
-- **Modularity**: Structured into six specialized roles:
-  1. `common`: Package index refreshes, baseline utilities, and UFW firewall configuration.
-  2. `nodejs`: NodeSource repository integration and verified Node.js v20 LTS deployment.
-  3. `mongodb`: Official MongoDB Community Edition repository configuration and systemd service management.
-  4. `redis`: Redis server installation, service supervision, and connectivity verification.
-  5. `nginx`: Site definition templating, reverse proxy rules, and SPA fallback routing.
-  6. `gamebot`: Application build orchestration, systemd unit generation, and secure environment injection.
-- **Idempotency**: All plays can be safely executed repeatedly without causing configuration drift or unintended service interruptions.
-
-### 4.3. Application Runtime Layer (Node.js & React)
-- **Frontend SPA**: React 19 application compiled into static HTML/CSS/JavaScript bundles via Vite and hosted by Nginx.
-- **Backend Service**: Node.js Express server managed by systemd (`gamebot.service`), running under a dedicated non-root user (`www-data`) with `NoNewPrivileges=true` and `PrivateTmp=true`.
-- **Health Check Endpoint**: `/health` and `/api/health` providing real-time diagnostics:
-  ```json
-  {
-    "status": "UP",
-    "service": "game-recommendation-backend",
-    "uptime": 1284,
-    "timestamp": "2026-11-20T12:00:00.000Z",
-    "databases": {
-      "mongodb": "connected",
-      "redis": "connected"
-    }
-  }
-  ```
-
-### 4.4. Monitoring Layer (Nagios Core)
-The monitoring tier provides proactive fault detection across all architectural boundaries:
-
-```text
-+--------------------------------------------------------------------------+
-|                      NAGIOS CORE 4 MONITORING CHECKS                     |
-+---+----------------------------+------------------------+----------------+
-| # | Service Check Description  | Target Endpoint / Port | Metric Checked |
-+---+----------------------------+------------------------+----------------+
-| 1 | Website Availability       | HTTP :80 /             | HTTP 200 OK    |
-| 2 | Nginx Reverse Proxy        | TCP Port 80            | Latency / Conn |
-| 3 | Node.js Backend API Health | HTTP :5000 /health     | String "UP"    |
-| 4 | MongoDB Database Service   | TCP Port 27017         | Socket Open    |
-| 5 | Redis Cache Service        | TCP Port 6379          | Socket / Ping  |
-| 6 | Server CPU Utilization     | System Load Average    | Load < 4.0/8.0 |
-| 7 | Server Memory Utilization  | System RAM Buffer      | RAM < 80%/90%  |
-| 8 | Root Storage Utilization   | Mount Point /          | Disk > 10% free|
-+---+----------------------------+------------------------+----------------+
-```
+1. **`azurerm_resource_group`**: Resource group container named `rg-gamebot-devops` in region `eastus`.
+2. **`azurerm_virtual_network`**: Virtual Network (`gamebot-vm-vnet`) with CIDR block `10.0.0.0/16`.
+3. **`azurerm_subnet`**: Dedicated subnet (`gamebot-vm-subnet`) with address prefix `10.0.1.0/24`.
+4. **`azurerm_network_security_group`**: NSG enforcing strict inbound traffic rules:
+   - **Port 22 (SSH)**: Priority 1001, restricted to administrator IP CIDR.
+   - **Port 80 (HTTP)**: Priority 1002, open for web application traffic.
+   - **Port 443 (HTTPS)**: Priority 1003, open for secure traffic.
+   - **Backend Port 5000**: **Blocked from public internet access** (accessible internally via Nginx reverse proxy).
+5. **`azurerm_public_ip`**: Static Standard SKU public IP address.
+6. **`azurerm_network_interface`**: Dynamic private IP allocation associated with the subnet and NSG.
+7. **`azurerm_linux_virtual_machine`**:
+   - Canonical Ubuntu 24.04 LTS (`Canonical:ubuntu-24_04-lts:server:latest`).
+   - Default VM SKU: `Standard_B1s` (1 vCPU, 1 GiB RAM) or `Standard_B2s` (2 vCPU, 4 GiB RAM).
+   - Admin username: `azureuser`.
+   - SSH authentication using local public key (`~/.ssh/id_rsa.pub`).
+   - OS disk: 30GB Standard SSD (`Standard_LRS`).
 
 ---
 
-## 5. Security Architecture
+## 5. Security & Isolation Model
 
-1. **Privilege Separation**: The backend runs as unprivileged user `www-data` through systemd security sandboxing.
-2. **Credential Segregation**:
-   - RAWG API keys and database strings are managed through restricted environment files (`chmod 0600`).
-   - Terraform and Ansible configurations use template variables (`.tfvars`, Jinja2 templates) and exclude actual secret files from version control via `.gitignore`.
-3. **Network Isolation**: Direct client access to MongoDB (`27017`) and Redis (`6379`) is blocked from public internet interfaces by binding to localhost (`127.0.0.1`).
+- **No Public Backend Port**: The Express API listens on `127.0.0.1:5000` and is reverse-proxied by Nginx on port 80. Port 5000 is intentionally excluded from the Azure NSG.
+- **Database Boundary**: MongoDB (`27017`) and Redis (`6379`) bind strictly to localhost, protecting application data from internet exposure.
+- **Credential Protection**: The RAWG API key and database strings are managed through a protected `.env` file (`chmod 0600`) and excluded via `.gitignore`.

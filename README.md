@@ -1,183 +1,129 @@
-# Game Recommendation Bot – DevOps Automation and Monitoring Using Terraform, Ansible and Nagios
+# Game Recommendation Bot – Microsoft Azure DevOps Project
 
-A modern, enterprise-ready full-stack gaming recommendation platform powered by React, Node.js Express, MongoDB, and Redis, automated end-to-end using **Terraform (Infrastructure as Code)**, **Ansible (Configuration Management & Application Deployment)**, and **Nagios Core (Infrastructure & Application Monitoring)** on **Ubuntu 24.04**.
+A full-stack, beginner-friendly DevOps automation project for the **Game Recommendation Bot (GameGuru)**. This project demonstrates cloud infrastructure provisioning, automated configuration management, and application monitoring using:
+
+1. **Terraform**: Provisions one **Ubuntu 24.04 Linux Virtual Machine on Microsoft Azure**.
+2. **Ansible**: Automated Server Configuration & Application Deployment via a single playbook.
+3. **Nagios Core**: Real-time Monitoring for Website HTTP Availability and Backend Health.
 
 ---
 
 ## 1. Project Introduction
 
-**Game Recommendation Bot (GameGuru)** is an interactive, responsive web application that helps gamers discover top-rated games tailored to their preferences. Users converse with a friendly bot interface, dynamically filter games across genres, gaming platforms, and community tags, and receive rich recommendation cards containing metacritic scores, ratings, descriptions, and cover art.
-
-This repository implements the full DevOps lifecycle: provisioning production-grade cloud infrastructure, automating server dependencies and zero-downtime deployment, and configuring proactive health and resource monitoring.
-
----
-
-## 2. Problem Statement
-
-Manual deployment and maintenance of multi-tier web applications face severe challenges in real-world IT environments:
-- **Environment Drift**: Inconsistent system packages across development and production servers lead to the classic "it works on my machine" failure.
-- **Slow & Error-Prone Deployments**: Manually configuring reverse proxies, installing database engines, building frontend single-page apps, and managing system services increases downtime risks.
-- **Lack of Observability**: When an API endpoint fails, database crashes, or memory saturates, operators are often unaware until end-users complain.
+**Game Recommendation Bot (GameGuru)** is an interactive web application that recommends top-rated games based on user-selected genres, platforms, and community tags. It features:
+- **Frontend**: React 19 single-page application built with Vite and Tailwind CSS.
+- **Backend**: Node.js Express REST API.
+- **Database**: MongoDB for session search history tracking.
+- **Cache**: Redis for 1-hour recommendation query caching.
+- **External API**: RAWG Video Games Database API.
 
 ---
 
-## 3. Project Objectives
+## 2. Why These DevOps Tools Are Used
 
-1. **Automate Infrastructure Provisioning**: Utilize Terraform to declare and provision an Ubuntu 24.04 virtual machine with secured firewall rules, SSH keys, and networking.
-2. **Automate Server Configuration & Deployment**: Implement modular, idempotent Ansible roles to configure Node.js, MongoDB, Redis, Nginx reverse proxy, and systemd service management.
-3. **Comprehensive Health & Resource Monitoring**: Configure Nagios Core to monitor website uptime, backend endpoints, database processes, CPU load, memory utilization, and storage.
-4. **Preserve Application Integrity**: Retain the complete gaming recommendation features, caching optimizations, and UI aesthetics while upgrading deployment architecture.
+- **Why Terraform on Microsoft Azure?**
+  Terraform provides **Infrastructure as Code (IaC)** using the official `hashicorp/azurerm` provider. Instead of manually creating resources in the Azure Portal, Terraform provisions the Resource Group, Virtual Network, Subnet, Network Security Group, Public IP, NIC, and Ubuntu 24.04 VM with one command (`terraform apply`).
 
----
+- **Why Ansible?**
+  Ansible automates **Configuration Management and Deployment**. With a single playbook (`deploy.yml`), Ansible connects to the Azure VM via SSH, installs Node.js, builds the React frontend, configures Nginx, and registers the backend systemd service.
 
-## 4. Technology Stack
-
-- **Frontend**: React 19, Vite 8, Tailwind CSS v4, Axios, Lucide React
-- **Backend**: Node.js v20/v22, Express.js 5, Mongoose 9
-- **Databases & Cache**: MongoDB 7.0/8.0 (Session History), Redis (API Response Cache with 1-hour TTL)
-- **External Integration**: RAWG Video Games Database API
-- **Web Server / Reverse Proxy**: Nginx
-- **Infrastructure as Code (IaC)**: Terraform (v1.5+)
-- **Configuration Management**: Ansible Core (v2.16+)
-- **Operating System**: Ubuntu 24.04 LTS (Noble Numbat)
-- **Monitoring & Observability**: Nagios Core 4.x & Nagios Monitoring Plugins
-- **Version Control**: Git & GitHub
+- **Why Nagios Core?**
+  Nagios Core provides **Continuous Monitoring**. It automatically checks the website on port 80 and the backend health endpoint `/health` every minute, notifying administrators immediately if downtime occurs.
 
 ---
 
-## 5. System Architecture
+## 3. Technology Stack
 
-```mermaid
-flowchart TD
-    User["User Web Browser"] -->|Port 80 HTTP| Nginx["Nginx Web Server"]
-    Nginx -->|Serve Static SPA| ReactApp["React 19 Frontend (/var/www/gamebot/frontend/dist)"]
-    Nginx -->|Reverse Proxy /api/ to 127.0.0.1:5000| Backend["Node.js Express API (systemd: gamebot.service)"]
-    
-    Backend -->|History Logging| Mongo[("MongoDB :27017")]
-    Backend -->|Read/Write Cache| Redis[("Redis :6379")]
-    Backend -->|API Queries| RAWG["RAWG Video Games Database API"]
-    
-    subgraph Monitoring ["Nagios Core Monitoring Engine"]
-        N1["1. Website HTTP Availability (:80)"]
-        N2["2. Nginx Service (:80)"]
-        N3["3. Node.js Backend API (/health :5000)"]
-        N4["4. MongoDB Service (:27017)"]
-        N5["5. Redis Cache Service (:6379)"]
-        N6["6. CPU Utilization Check"]
-        N7["7. Memory Utilization Check"]
-        N8["8. Disk Utilization Check"]
-    end
-    
-    Monitoring -.->|Monitors| Nginx
-    Monitoring -.->|Monitors| Backend
-    Monitoring -.->|Monitors| Mongo
-    Monitoring -.->|Monitors| Redis
-```
-
-For the complete architectural design and data flow specifications, see [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md).
+| Category | Technology | Purpose |
+|----------|------------|---------|
+| **Frontend** | React 19, Vite, Tailwind CSS | Chatbot UI and interactive game filters |
+| **Backend** | Node.js, Express.js | REST API routing and logic |
+| **Database** | MongoDB | Stores user session filter history |
+| **Cache** | Redis | Caches RAWG API queries for 1 hour |
+| **External API** | RAWG API | Provides real-time game data |
+| **Web Server** | Nginx | Reverse proxy & static frontend web host |
+| **Cloud Provider** | Microsoft Azure | Hosts the Ubuntu 24.04 Virtual Machine |
+| **IaC** | Terraform (v1.5+) | Provisions Azure infrastructure (`azurerm`) |
+| **Config Management** | Ansible (v2.16+) | Automates server setup & deployment |
+| **Monitoring** | Nagios Core | Monitors website & backend health |
+| **OS** | Ubuntu 24.04 LTS | Target server operating system |
 
 ---
 
-## 6. Complete Folder Structure
+## 4. Final Project Directory Structure
 
 ```text
 Devopsca3/
-├── backend/                              # Node.js Express Backend
+│
+├── backend/                              # Node.js Express REST API
 │   ├── config/                           # MongoDB & Redis client initializers
-│   │   ├── db.js
-│   │   └── redis.js
-│   ├── controllers/                      # Recommendation & metadata logic
-│   │   └── recommendationController.js
-│   ├── models/                           # Mongoose data models
-│   │   └── History.js
-│   ├── routes/                           # Express routing declarations
-│   │   └── recommendationRoutes.js
-│   ├── services/                         # RAWG API & Redis caching services
-│   │   ├── rawgService.js
-│   │   └── redisService.js
+│   ├── controllers/                      # Recommendation controller
+│   ├── models/                           # History Mongoose schema
+│   ├── routes/                           # API routes
+│   ├── services/                         # RAWG & Redis services
 │   ├── package.json
 │   ├── package-lock.json
-│   ├── server.js                         # Application entrypoint with /health
-│   └── .env.example                      # Production template variables
+│   ├── server.js                         # Server entrypoint with /health endpoint
+│   └── .env.example
 │
-├── frontend/                             # React 19 Frontend (Vite)
-│   ├── public/                           # Static icons and assets
+├── frontend/                             # React 19 Single Page App (Vite)
+│   ├── public/                           # Static icons
 │   ├── src/                              # React components, pages, services
-│   │   ├── components/                   # ChatBox, FilterSection, RecommendationCard
-│   │   ├── pages/                        # Home page
-│   │   ├── services/api.js               # Dynamic API client (/api)
-│   │   ├── App.jsx
-│   │   └── main.jsx
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── index.html
-│   └── vite.config.js                    # Vite configuration with proxy
+│   └── vite.config.js
 │
-├── terraform/                            # Infrastructure as Code
-│   ├── provider.tf                       # Provider definitions (AWS/Ubuntu 24.04)
-│   ├── main.tf                           # VPC, Subnet, Security Groups, EC2
-│   ├── variables.tf                      # Parametric infrastructure inputs
-│   ├── outputs.tf                        # Public IP, DNS, health URLs
-│   └── terraform.tfvars.example          # Sample variable configuration
+├── terraform/                            # Stage 1: Azure Infrastructure
+│   ├── main.tf                           # 7 Azure resources (RG, VNet, Subnet, NSG, PIP, NIC, VM)
+│   ├── variables.tf                      # Azure region, RG name, VM size, admin user
+│   ├── outputs.tf                        # Public IP, VM name, and SSH command
+│   └── terraform.tfvars.example          # Sample configuration values
 │
-├── ansible/                              # Configuration Management & Deployment
-│   ├── ansible.cfg                       # Inventory & execution settings
-│   ├── inventory/
-│   │   └── hosts.ini                     # Target host definitions
-│   ├── playbooks/
-│   │   ├── site.yml                      # Master playbook
-│   │   ├── install.yml                   # Dependencies & services
-│   │   └── deploy.yml                    # Application build & service rollout
-│   └── roles/
-│       ├── common/                       # Apt packages, UFW firewall, timezone
-│       ├── nodejs/                       # NodeSource Node.js v20 LTS & npm
-│       ├── nginx/                        # Reverse proxy site configuration
-│       ├── mongodb/                      # MongoDB 7.0/8.0 database service
-│       ├── redis/                        # Redis caching server service
-│       └── gamebot/                      # App sync, build, systemd service
+├── ansible/                              # Stage 2: Configuration & Deployment
+│   ├── inventory.ini                     # Target Azure VM public IP address
+│   ├── deploy.yml                        # Single deployment playbook (9 tasks)
+│   └── ansible.cfg                       # Inventory and privilege configuration
 │
-├── nagios/                               # Proactive Infrastructure Monitoring
-│   ├── commands.cfg                      # Command templates for 8 core checks
-│   ├── hosts.cfg                         # Host and hostgroup definitions
-│   ├── services.cfg                      # Service check configurations
-│   └── README.md                         # Nagios configuration guide
+├── nagios/                               # Stage 3: Real-Time Monitoring
+│   └── services.cfg                      # Website & backend health checks
 │
-├── scripts/                              # Operational Scripts
-│   ├── start.sh                          # Service bootstrap / restart script
-│   └── health-check.sh                   # Comprehensive 7-point health check
-│
+├── .gitignore                            # Excludes node_modules, .env, secrets
 ├── .env.example                          # Root environment template
-├── .gitignore                            # Excludes secrets, terraform state, build artifacts
-├── PROJECT_ARCHITECTURE.md               # Detailed architecture documentation
-└── README.md                             # Master documentation
+├── PROJECT_ARCHITECTURE.md               # Azure system architecture guide
+└── README.md                             # Project documentation
 ```
 
 ---
 
-## 7. Prerequisites
+## 5. Prerequisites & Azure Authentication
 
-Before starting, ensure the following tools are installed:
-- **Terraform** (`>= 1.5.0`): [Download Terraform](https://developer.hashicorp.com/terraform/install)
-- **Ansible** (`>= 2.16.0`): Available on Ubuntu / WSL via `sudo apt install ansible`
-- **Node.js** (`>= 20.x`) and **npm**: [Download Node.js](https://nodejs.org/)
-- **SSH Key Pair**: `ssh-keygen -t rsa -b 4096 -f ~/.ssh/id_rsa`
-- **RAWG API Key**: A free API key obtained from [RAWG.io](https://rawg.io/apidocs)
+### 1. Install Azure CLI
+- **Windows**: Run `winget install -e --id Microsoft.AzureCLI` or download from [aka.ms/installazurecliwindows](https://learn.microsoft.com/cli/azure/install-azure-cli-windows).
+- **Ubuntu / WSL**: Run `curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash`.
 
----
-
-## 8. Installation & Setup Instructions
-
-### Clone the Repository
+### 2. Authenticate with Microsoft Azure
 ```bash
-git clone https://github.com/Amitsingh9693/Devopsca3.git
-cd Devopsca3
+# Log in to your Azure account
+az login
+
+# Verify your active subscription
+az account show
+
+# If you have multiple subscriptions, select the active one:
+# az account set --subscription "YOUR_SUBSCRIPTION_NAME_OR_ID"
+```
+
+### 3. Generate an SSH Key Pair (if not existing)
+```bash
+ssh-keygen -t rsa -b 4096 -f ~/.ssh/id_rsa
 ```
 
 ---
 
-## 9. Terraform Setup & Infrastructure Commands
+## 6. Stage 1: Terraform Commands (Microsoft Azure)
 
-The Terraform configuration provisions an Ubuntu 24.04 server with appropriate security group ports (22, 80, 443, 5000):
+Navigate to the `terraform/` directory:
 
 ```bash
 cd terraform
@@ -185,155 +131,113 @@ cd terraform
 # 1. Copy sample variables
 cp terraform.tfvars.example terraform.tfvars
 
-# 2. Edit terraform.tfvars with your region and key details
+# 2. (Optional) Customize location or VM size in terraform.tfvars:
 # nano terraform.tfvars
 
-# 3. Initialize Terraform providers
+# 3. Initialize the Azure provider plugins
 terraform init
 
 # 4. Validate configuration syntax
 terraform validate
 
-# 5. Review execution plan
+# 5. Preview the infrastructure plan
 terraform plan
 
-# 6. Apply infrastructure changes
-terraform apply -auto-approve
+# 6. Provision the Azure infrastructure
+terraform apply
 ```
 
 ### Terraform Outputs
-After successful provisioning, Terraform outputs the server connection details:
-- `server_public_ip`: Public IP address of the provisioned server.
-- `ssh_connection_command`: Pre-formatted SSH login command.
-- `application_url`: Direct URL to the Game Recommendation Bot (`http://<IP>`).
-- `backend_health_url`: Health check URL (`http://<IP>/api/health`).
-- `nagios_dashboard_url`: Monitoring dashboard URL (`http://<IP>/nagios4`).
-
----
-
-## 10. Ansible Setup & Server Configuration
-
-### 1. Update Inventory
-Edit `ansible/inventory/hosts.ini` and set your server's public IP address:
-
-```ini
-[gamebot_servers]
-gamebot-prod ansible_host=YOUR_SERVER_PUBLIC_IP ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_rsa
-
-[monitoring_servers]
-monitoring-prod ansible_host=YOUR_SERVER_PUBLIC_IP ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/id_rsa
-```
-
-*(Note: For local testing in WSL or an existing Ubuntu VM, leave `ansible_connection=local` and `127.0.0.1`)*
-
-### 2. Verify Inventory Connectivity
-```bash
-cd ansible
-ansible -i inventory/hosts.ini all -m ping
-```
-
-### 3. Syntax Verification
-```bash
-ansible-playbook -i inventory/hosts.ini --syntax-check playbooks/site.yml
-```
-
----
-
-## 11. Application Deployment Instructions
-
-Deploy the entire stack in one automated command:
-
-```bash
-# Execute the master orchestration playbook
-ansible-playbook -i inventory/hosts.ini playbooks/site.yml
-```
-
-### Modular Playbook Execution (Optional)
-- **Install foundational packages & databases only**:
+After confirmation, Terraform provisions the 7 Azure resources and outputs:
+- `resource_group_name`: The Azure Resource Group (`rg-gamebot-devops`).
+- `vm_name`: Name of the Ubuntu Virtual Machine (`gamebot-vm`).
+- `public_ip_address`: Public IP address of the Azure VM.
+- `ssh_connection_command`: Pre-formatted SSH connection command:
   ```bash
-  ansible-playbook -i inventory/hosts.ini playbooks/install.yml
+  ssh -i ~/.ssh/id_rsa azureuser@<AZURE_PUBLIC_IP>
   ```
-- **Deploy / update application code & restart services only**:
-  ```bash
-  ansible-playbook -i inventory/hosts.ini playbooks/deploy.yml
-  ```
+- `website_url`: Direct URL (`http://<AZURE_PUBLIC_IP>`).
 
 ---
 
-## 12. Nagios Core Installation & Configuration
+## 7. Stage 2: Ansible Commands (Deployment)
 
-On the monitoring server (or local Ubuntu 24.04 instance):
+Navigate to the `ansible/` directory:
 
-### 1. Install Nagios Core & Plugins
 ```bash
-sudo apt update
-sudo apt install -y nagios4 nagios-plugins-contrib monitoring-plugins-basic monitoring-plugins-common
+cd ../ansible
+
+# 1. Edit inventory.ini to add your Azure VM Public IP:
+# nano inventory.ini
+# Example:
+# azure-vm ansible_host=20.81.45.110 ansible_user=azureuser ansible_ssh_private_key_file=~/.ssh/id_rsa
+
+# 2. Test SSH connectivity to the Azure VM:
+ansible -i inventory.ini all -m ping
+
+# 3. Deploy the application:
+ansible-playbook -i inventory.ini deploy.yml
 ```
 
-### 2. Create Web Console Administrator Credentials
-```bash
-sudo htpasswd -c /etc/nagios4/htpasswd.users nagiosadmin
-```
+### What `deploy.yml` Does:
+1. Updates Ubuntu packages and installs `git`, `curl`, and `ufw`.
+2. Installs **Node.js 20.x** and **npm** from NodeSource.
+3. Installs **Nginx** web server.
+4. Clones or syncs the application code to `/var/www/gamebot`.
+5. Configures `.env` and installs backend dependencies.
+6. Builds the React frontend for production (`npm run build`).
+7. Configures Nginx to serve the frontend and reverse-proxy `/api/` calls.
+8. Configures the backend to run as a supervised systemd service (`gamebot.service`).
+9. Starts and enables Nginx and `gamebot.service`.
 
-### 3. Deploy Gamebot Monitoring Definitions
-```bash
-sudo mkdir -p /etc/nagios4/conf.d/gamebot
-sudo cp nagios/commands.cfg /etc/nagios4/conf.d/gamebot/
-sudo cp nagios/hosts.cfg /etc/nagios4/conf.d/gamebot/
-sudo cp nagios/services.cfg /etc/nagios4/conf.d/gamebot/
-```
+---
 
-### 4. Validate Configuration Syntax
+## 8. Stage 3: Nagios Monitoring Configuration
+
+Nagios monitors two critical checks defined in `nagios/services.cfg`:
+1. **Website HTTP Check**: Verifies that Nginx and the React frontend return HTTP 200 on port 80.
+2. **Backend Health Check**: Verifies that `http://127.0.0.1:5000/health` returns status `"UP"`.
+
+### Applying Configuration to Nagios:
+On your monitoring host (or local Ubuntu WSL environment):
+
 ```bash
+# 1. Copy services.cfg into Nagios configuration directory
+sudo cp nagios/services.cfg /etc/nagios4/conf.d/gamebot.cfg
+
+# 2. If monitoring the remote Azure VM, update the address in gamebot.cfg to your Azure public IP
+
+# 3. Verify Nagios configuration syntax
 sudo nagios4 -v /etc/nagios4/nagios.cfg
-```
 
-### 5. Restart Nagios Service
-```bash
+# 4. Restart Nagios service
 sudo systemctl restart nagios4
-sudo systemctl enable nagios4
 ```
 
----
-
-## 13. Monitoring Instructions
-
+### Accessing the Monitoring Dashboard:
 Open your browser and navigate to:
 ```text
 http://<SERVER_IP>/nagios4
 ```
-Log in using username `nagiosadmin` and your chosen password. Click **Services** in the navigation bar to inspect the 8 configured checks:
-
-1. **Website HTTP Availability**: Validates that Nginx serves the React application on port 80.
-2. **Nginx Web Server Service**: Verifies Nginx daemon responsiveness and process state.
-3. **Node.js Backend API Service**: Queries `http://127.0.0.1:5000/health` and verifies that the payload returns `"status": "UP"`.
-4. **MongoDB Database Service**: Monitors port 27017 socket responsiveness.
-5. **Redis In-Memory Cache Service**: Monitors port 6379 connectivity and response time.
-6. **CPU Utilization**: Warns if system load average exceeds 4.0 (critical at 8.0).
-7. **Memory Utilization**: Warns if RAM usage exceeds 80% (critical at 90%).
-8. **Disk Utilization**: Warns if root filesystem free space falls below 20% (critical at 10%).
+Log in and click **Services** in the left sidebar to see both checks displaying green **OK** status badges.
 
 ---
 
-## 14. Testing & Verification Procedures
+## 9. Verification & Testing
 
-### 1. Run Automated Health Check Script
-Execute the provided health-check script on the target host:
-```bash
-chmod +x scripts/health-check.sh scripts/start.sh
-./scripts/health-check.sh
-```
+### 1. Test Website in Browser
+Open `http://<AZURE_PUBLIC_IP>` in any web browser. You should see the **GameGuru** chatbot, choose genres, platforms, and tags, and receive game recommendations.
 
-### 2. Manual Backend Verification
+### 2. Test Backend Health Endpoint
 ```bash
-curl -i http://localhost:5000/health
+curl http://<AZURE_PUBLIC_IP>/health
 ```
-Expected output:
+Expected response:
 ```json
 {
   "status": "UP",
   "service": "game-recommendation-backend",
-  "uptime": 240,
+  "uptime": 120,
   "timestamp": "2026-11-20T12:00:00.000Z",
   "databases": {
     "mongodb": "connected",
@@ -342,54 +246,28 @@ Expected output:
 }
 ```
 
-### 3. Verify Redis Caching
-Run `redis-cli monitor` in one terminal and send a recommendation request from the frontend. The first request retrieves data from RAWG and sets the key in Redis (`SETEX recs:... 3600`); identical subsequent requests are served instantly from Redis cache (`GET recs:...`).
-
-### 4. Verify MongoDB Query Logging
+### 3. Test Service Status on Azure VM
 ```bash
-mongosh --eval "use game-recommendations; db.histories.find().sort({createdAt: -1}).limit(3);"
+ssh -i ~/.ssh/id_rsa azureuser@<AZURE_PUBLIC_IP>
+sudo systemctl status gamebot
+sudo systemctl status nginx
 ```
 
 ---
 
-## 15. Troubleshooting Guide
+## 10. College Demonstration Checklist
 
-| Issue | Probable Cause | Resolution |
-|-------|----------------|------------|
-| Nginx returns `502 Bad Gateway` | Node.js backend is down or restarting | Check systemd service status: `sudo systemctl status gamebot`. Inspect logs with `sudo journalctl -u gamebot -n 50`. |
-| Nagios reports `CRITICAL - Socket timeout` on MongoDB | MongoDB daemon is not running | Run `sudo systemctl restart mongod` and check port via `ss -tulpn \| grep 27017`. |
-| Redis cache errors in backend logs | Redis not listening on 127.0.0.1:6379 | Verify Redis status: `sudo systemctl status redis-server` and test with `redis-cli ping`. |
-| Frontend displays blank page on refresh | Nginx missing SPA fallback rule | Ensure `try_files $uri $uri/ /index.html;` is present in `/etc/nginx/sites-available/gamebot.conf`. |
-| Ansible playbook fails on `apt` lock | Background unattended upgrades running | Run `sudo killall apt apt-get` or wait 1-2 minutes, then re-run the playbook. |
-
----
-
-## 16. Screenshots to Capture for Project Demonstration
-
-When presenting or submitting your project evaluation, capture screenshots of the following views:
-
-1. **Terraform Execution**: Terminal screenshot showing `terraform apply` output with completed outputs (`server_public_ip`, `application_url`).
-2. **Ansible Playbook Run**: Terminal screenshot showing `ansible-playbook playbooks/site.yml` completing with `PLAY RECAP` showing zero failed tasks.
-3. **Application Home Screen**: Browser showing the GameGuru chatbot greeting and filter buttons.
-4. **Recommendation Results**: Browser showing game recommendation cards populated with cover images, ratings, and descriptions.
-5. **Nagios Dashboard Overview**: Browser showing the Nagios Core web interface (`/nagios4`) with host `gamebot-server` in `UP` state.
-6. **Nagios Services Grid**: Browser showing all 8 service checks with green `OK` status indicators.
-7. **Health Check Script**: Terminal screenshot showing `./scripts/health-check.sh` passing all 7 verification steps.
-8. **Systemd Service Status**: Terminal screenshot showing `systemctl status gamebot` running active (running).
+For project viva/demonstration:
+1. Show `terraform/main.tf` with the 7 Azure resources and run `terraform validate`.
+2. Demonstrate Azure CLI login (`az account show`).
+3. Show `ansible/inventory.ini` and execute `ansible-playbook deploy.yml`.
+4. Open the live Game Recommendation Bot website on the Azure Public IP.
+5. Open the Nagios dashboard and show the two green **OK** service checks.
 
 ---
 
-## 17. Security & Best Practices
-
-- All secrets (API keys, database strings) are loaded strictly via environment variables.
-- Production environment files are permission-restricted (`chmod 0600`).
-- No private keys, cloud credentials, or state files are tracked in version control.
-- Nginx acts as a reverse proxy shield, keeping Node.js, MongoDB, and Redis off public-facing ports.
-
----
-
-## 👨‍💻 Author & Maintainer
+## Author
 
 **Amit Kumar**  
-Lead DevOps & Full-Stack Developer  
+DevOps & Full-Stack Developer  
 [GitHub Profile](https://github.com/Amitsingh9693)

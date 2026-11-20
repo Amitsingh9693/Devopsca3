@@ -1,8 +1,11 @@
-# Example Terraform Variables
-# Copy this file to terraform.tfvars and fill in your details:
+# Example Terraform Variables for Microsoft Azure
+# Copy this file to terraform.tfvars and customize if desired:
 # cp terraform.tfvars.example terraform.tfvars
 
-aws_region    = "us-east-1"
-instance_type = "t2.micro"
-key_name      = "my-aws-key"
-my_ip         = "0.0.0.0/0"
+azure_location      = "eastus"
+resource_group_name = "rg-gamebot-devops"
+vm_name             = "gamebot-vm"
+vm_size             = "Standard_B1s"
+admin_username      = "azureuser"
+ssh_public_key_path = "~/.ssh/id_rsa.pub"
+admin_ip_cidr       = "0.0.0.0/0"
