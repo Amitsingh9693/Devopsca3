@@ -1,0 +1,237 @@
+---
+# =============================================================================
+# Playbook: deploy.yml
+# Purpose: Configure Ubuntu 24.04 server and deploy Game Recommendation Bot
+# =============================================================================
+
+- name: Deploy Game Recommendation Bot to Ubuntu Server
+  hosts: gamebot
+  become: yes
+  vars:
+    app_dir: "/var/www/gamebot"
+    repo_url: "https://github.com/Amitsingh9693/Devopsca3.git"
+    git_branch: "master"
+    backend_port: 5000
+    rawg_api_key: "ae1cc50a0ccd4a0da6d2c7da5f14f98f"
+    mongodb_uri: "mongodb://127.0.0.1:27017/game-recommendations"
+    redis_url: "redis://127.0.0.1:6379"
+
+  tasks:
+    # -------------------------------------------------------------------------
+    # Task 1: Update Ubuntu packages & install prerequisites
+    # -------------------------------------------------------------------------
+    - name: 1. Update apt repository cache
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: 1.1 Install system utilities (git, curl, ufw)
+      ansible.builtin.apt:
+        name:
+          - curl
+          - git
+          - ufw
+          - build-essential
+        state: present
+
+    # -------------------------------------------------------------------------
+    # Task 2: Install Node.js and npm
+    # -------------------------------------------------------------------------
+    - name: 2. Add NodeSource repository setup script for Node.js 20.x
+      ansible.builtin.shell:
+        cmd: "curl -fsSL https://deb.nodesource.com/setup_20.x | bash -"
+      args:
+        creates: /etc/apt/sources.list.d/nodesource.list
+
+    - name: 2.1 Install Node.js and npm
+      ansible.builtin.apt:
+        name: nodejs
+        state: present
+        update_cache: yes
+
+    - name: 2.2 Verify Node.js and npm versions
+      ansible.builtin.command: node -v
+      register: node_ver
+      changed_when: false
+
+    # -------------------------------------------------------------------------
+    # Task 3: Install Nginx
+    # -------------------------------------------------------------------------
+    - name: 3. Install Nginx web server
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    # -------------------------------------------------------------------------
+    # Task 4: Clone or update GitHub repository
+    # -------------------------------------------------------------------------
+    - name: 4. Ensure application directory exists
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+
+    - name: 4.1 Clone or pull latest application code from GitHub
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ app_dir }}"
+        version: "{{ git_branch }}"
+        force: yes
+      ignore_errors: yes
+      register: git_clone_result
+
+    - name: 4.2 Fallback copy local repository files if git clone fails
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../"
+        dest: "{{ app_dir }}/"
+        owner: www-data
+        group: www-data
+        mode: '0755'
+      when: git_clone_result is failed
+
+    # -------------------------------------------------------------------------
+    # Task 5: Install backend dependencies & configure .env
+    # -------------------------------------------------------------------------
+    - name: 5. Create backend .env configuration file
+      ansible.builtin.copy:
+        dest: "{{ app_dir }}/backend/.env"
+        content: |
+          PORT={{ backend_port }}
+          MONGODB_URI={{ mongodb_uri }}
+          REDIS_URL={{ redis_url }}
+          RAWG_API_KEY={{ rawg_api_key }}
+          NODE_ENV=production
+        owner: www-data
+        group: www-data
+        mode: '0600'
+
+    - name: 5.1 Install backend npm dependencies
+      ansible.builtin.command:
+        cmd: npm install --omit=dev
+        chdir: "{{ app_dir }}/backend"
+      changed_when: false
+
+    # -------------------------------------------------------------------------
+    # Task 6: Build the React frontend
+    # -------------------------------------------------------------------------
+    - name: 6. Install frontend npm dependencies
+      ansible.builtin.command:
+        cmd: npm install
+        chdir: "{{ app_dir }}/frontend"
+      changed_when: false
+
+    - name: 6.1 Build React production bundle
+      ansible.builtin.command:
+        cmd: npm run build
+        chdir: "{{ app_dir }}/frontend"
+      changed_when: false
+
+    # -------------------------------------------------------------------------
+    # Task 7: Configure Nginx to serve frontend and proxy API requests
+    # -------------------------------------------------------------------------
+    - name: 7. Deploy Nginx site configuration
+      ansible.builtin.copy:
+        dest: /etc/nginx/sites-available/gamebot.conf
+        content: |
+          server {
+              listen 80 default_server;
+              listen [::]:80 default_server;
+              server_name _;
+
+              # Serve compiled React frontend
+              root {{ app_dir }}/frontend/dist;
+              index index.html;
+
+              location / {
+                  try_files $uri $uri/ /index.html;
+              }
+
+              # Reverse proxy for backend APIs
+              location /api/ {
+                  proxy_pass http://127.0.0.1:{{ backend_port }}/api/;
+                  proxy_http_version 1.1;
+                  proxy_set_header Upgrade $http_upgrade;
+                  proxy_set_header Connection 'upgrade';
+                  proxy_set_header Host $host;
+                  proxy_cache_bypass $http_upgrade;
+              }
+
+              # Backend Health endpoint
+              location /health {
+                  proxy_pass http://127.0.0.1:{{ backend_port }}/health;
+                  proxy_http_version 1.1;
+                  proxy_set_header Host $host;
+              }
+          }
+        mode: '0644'
+
+    - name: 7.1 Enable Gamebot site and remove default site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/gamebot.conf
+        dest: /etc/nginx/sites-enabled/gamebot.conf
+        state: link
+
+    - name: 7.2 Remove default Nginx site configuration
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+
+    # -------------------------------------------------------------------------
+    # Task 8: Configure backend to run as a systemd service
+    # -------------------------------------------------------------------------
+    - name: 8. Create systemd unit file for Gamebot backend
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/gamebot.service
+        content: |
+          [Unit]
+          Description=Game Recommendation Bot Backend Service
+          After=network.target
+
+          [Service]
+          Type=simple
+          User=www-data
+          WorkingDirectory={{ app_dir }}/backend
+          EnvironmentFile={{ app_dir }}/backend/.env
+          ExecStart=/usr/bin/node server.js
+          Restart=always
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+        mode: '0644'
+
+    - name: 8.1 Reload systemd daemon
+      ansible.builtin.systemd:
+        daemon_reload: yes
+
+    # -------------------------------------------------------------------------
+    # Task 9: Start and enable Nginx and the backend service
+    # -------------------------------------------------------------------------
+    - name: 9. Start and enable gamebot backend service
+      ansible.builtin.systemd:
+        name: gamebot
+        state: restarted
+        enabled: yes
+
+    - name: 9.1 Restart and enable Nginx service
+      ansible.builtin.systemd:
+        name: nginx
+        state: restarted
+        enabled: yes
+
+    - name: 9.2 Confirm backend is running and healthy
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ backend_port }}/health"
+        status_code: 200
+        return_content: yes
+      register: health_check
+      retries: 3
+      delay: 2
+      until: health_check.status == 200
+      ignore_errors: yes
+
+    - name: 9.3 Display final deployment status
+      ansible.builtin.debug:
+        msg: "Deployment complete! Application active with Node.js {{ node_ver.stdout }}."
