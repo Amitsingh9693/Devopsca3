@@ -1,0 +1,5 @@
+---
+# Defaults for role 'mongodb'
+mongodb_version: "7.0"
+mongodb_port: 27017
+mongodb_bind_ip: "127.0.0.1"

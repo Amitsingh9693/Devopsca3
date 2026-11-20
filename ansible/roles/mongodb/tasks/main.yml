@@ -1,0 +1,58 @@
+---
+# Tasks for role 'mongodb'
+
+- name: Install prerequisite packages for MongoDB
+  ansible.builtin.apt:
+    name:
+      - gnupg
+      - curl
+    state: present
+
+- name: Create apt keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Download MongoDB GPG public key
+  ansible.builtin.get_url:
+    url: "https://www.mongodb.org/static/pgp/server-{{ mongodb_version }}.asc"
+    dest: /etc/apt/keyrings/mongodb-server.asc
+    mode: '0644'
+
+- name: Add MongoDB official repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch=amd64,arm64 signed-by=/etc/apt/keyrings/mongodb-server.asc] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/{{ mongodb_version }} multiverse"
+    state: present
+    filename: mongodb-org
+
+- name: Update apt cache after adding MongoDB repo
+  ansible.builtin.apt:
+    update_cache: yes
+
+- name: Install MongoDB Community Edition packages
+  ansible.builtin.apt:
+    name:
+      - mongodb-org
+    state: present
+
+- name: Ensure MongoDB service is started and enabled on boot
+  ansible.builtin.systemd:
+    name: mongod
+    state: started
+    enabled: yes
+
+- name: Verify MongoDB service is active
+  ansible.builtin.command: systemctl is-active mongod
+  register: mongod_status
+  changed_when: false
+
+- name: Wait for MongoDB to listen on port {{ mongodb_port }}
+  ansible.builtin.wait_for:
+    port: "{{ mongodb_port }}"
+    host: "{{ mongodb_bind_ip }}"
+    timeout: 30
+
+- name: Report MongoDB status
+  ansible.builtin.debug:
+    msg: "MongoDB status: {{ mongod_status.stdout }} on port {{ mongodb_port }}"

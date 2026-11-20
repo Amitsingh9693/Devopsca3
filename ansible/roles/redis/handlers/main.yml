@@ -1,0 +1,7 @@
+---
+# Handlers for role 'redis'
+
+- name: Restart redis
+  ansible.builtin.systemd:
+    name: "{{ redis_service_name }}"
+    state: restarted

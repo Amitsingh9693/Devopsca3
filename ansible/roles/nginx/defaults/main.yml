@@ -1,0 +1,6 @@
+---
+# Defaults for role 'nginx'
+nginx_port: 80
+server_domain: "_"
+frontend_build_path: "/var/www/gamebot/frontend/dist"
+backend_proxy_url: "http://127.0.0.1:5000"

@@ -1,0 +1,14 @@
+---
+# Defaults for role 'gamebot'
+app_name: "gamebot"
+app_user: "www-data"
+app_group: "www-data"
+app_root: "/var/www/gamebot"
+backend_port: 5000
+mongodb_uri: "mongodb://127.0.0.1:27017/game-recommendations"
+redis_url: "redis://127.0.0.1:6379"
+rawg_api_key: "ae1cc50a0ccd4a0da6d2c7da5f14f98f"
+
+# Optional git repo URL for remote deployment (if empty, uses local workspace sync)
+git_repo_url: ""
+git_branch: "master"

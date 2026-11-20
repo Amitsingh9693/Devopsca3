@@ -1,0 +1,125 @@
+---
+# Tasks for role 'gamebot'
+
+- name: Ensure application root directory exists
+  ansible.builtin.file:
+    path: "{{ app_root }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+
+- name: Ensure backend and frontend directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  loop:
+    - "{{ app_root }}/backend"
+    - "{{ app_root }}/frontend"
+
+- name: Deploy backend source code from local workspace
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../backend/"
+    dest: "{{ app_root }}/backend/"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  when: git_repo_url == ""
+
+- name: Deploy frontend source code from local workspace
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../frontend/"
+    dest: "{{ app_root }}/frontend/"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  when: git_repo_url == ""
+
+- name: Clone application repository from Git (if git_repo_url provided)
+  ansible.builtin.git:
+    repo: "{{ git_repo_url }}"
+    dest: "{{ app_root }}"
+    version: "{{ git_branch }}"
+    force: yes
+  when: git_repo_url != ""
+
+- name: Configure secure backend environment file
+  ansible.builtin.template:
+    src: backend.env.j2
+    dest: "{{ app_root }}/backend/.env"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0600'
+  notify: Restart gamebot
+
+- name: Install backend production dependencies
+  ansible.builtin.command:
+    cmd: npm install --omit=dev
+    chdir: "{{ app_root }}/backend"
+  environment:
+    NODE_ENV: production
+  changed_when: false
+
+- name: Install frontend dependencies for build
+  ansible.builtin.command:
+    cmd: npm install
+    chdir: "{{ app_root }}/frontend"
+  changed_when: false
+
+- name: Build React production bundle
+  ansible.builtin.command:
+    cmd: npm run build
+    chdir: "{{ app_root }}/frontend"
+  changed_when: false
+
+- name: Ensure permissions on compiled frontend dist directory
+  ansible.builtin.file:
+    path: "{{ app_root }}/frontend/dist"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+    recurse: yes
+
+- name: Deploy systemd service unit for backend
+  ansible.builtin.template:
+    src: gamebot.service.j2
+    dest: /etc/systemd/system/gamebot.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Reload systemd
+    - Restart gamebot
+
+- name: Flush handlers to ensure gamebot is reloaded and running
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure gamebot systemd service is enabled and started
+  ansible.builtin.systemd:
+    name: gamebot
+    state: started
+    enabled: yes
+
+- name: Wait for backend service to listen on port {{ backend_port }}
+  ansible.builtin.wait_for:
+    port: "{{ backend_port }}"
+    host: 127.0.0.1
+    timeout: 30
+
+- name: Verify backend health endpoint responds with HTTP 200
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ backend_port }}/health"
+    status_code: 200
+    return_content: yes
+  register: health_check
+  retries: 3
+  delay: 2
+  until: health_check.status == 200
+
+- name: Display backend health check response
+  ansible.builtin.debug:
+    msg: "Backend Health: {{ health_check.json.status }} | Mongo: {{ health_check.json.databases.mongodb }} | Redis: {{ health_check.json.databases.redis }}"

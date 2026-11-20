@@ -1,0 +1,14 @@
+---
+# =============================================================================
+# Playbook: site.yml
+# Purpose: Master end-to-end orchestration playbook
+# Order:
+#   1. install.yml (System packages, Node.js, MongoDB, Redis, Nginx)
+#   2. deploy.yml (Backend systemd service, React build, Nginx site)
+# =============================================================================
+
+- name: Execute Server Environment Installation
+  import_playbook: install.yml
+
+- name: Execute Game Recommendation Bot Deployment
+  import_playbook: deploy.yml
