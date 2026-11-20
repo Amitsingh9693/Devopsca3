@@ -12,7 +12,7 @@ You only need to configure **three specific files** before and during deployment
 |---|----------------|----------------|-----|
 | **1** | [`terraform/terraform.tfvars`](file:///C:/Users/amits/OneDrive/Desktop/Devopsca3/terraform/terraform.tfvars.example) | Path to your SSH public key (`id_rsa.pub`) | Allows you to log in to the Azure VM via SSH. |
 | **2** | [`ansible/inventory.ini`](file:///C:/Users/amits/OneDrive/Desktop/Devopsca3/ansible/inventory.ini) | Replace `YOUR_AZURE_PUBLIC_IP` with Terraform output IP | Tells Ansible which server to configure and deploy to. |
-| **3** | [`nagios/services.cfg`](file:///C:/Users/amits/OneDrive/Desktop/Devopsca3/nagios/services.cfg) *(Optional)* | Replace `127.0.0.1` with Azure Public IP | Only if Nagios is running on your local machine instead of the Azure VM. |
+| **3** | [`nagios/services.cfg`](file:///C:/Users/amits/OneDrive/Desktop/Devopsca3/nagios/services.cfg) | Set your email address (`email your_email@example.com`) | Delivers email notifications when website or backend goes DOWN or RECOVERS. |
 
 ---
 
@@ -72,7 +72,28 @@ azure-vm ansible_host=20.81.45.110 ansible_user=azureuser ansible_ssh_private_ke
 
 ---
 
-### File 3: `backend/.env` (Optional - Already Pre-configured)
+### File 3: `nagios/services.cfg`
+📁 Location: [`nagios/`](file:///C:/Users/amits/OneDrive/Desktop/Devopsca3/nagios/)
+
+Open [`nagios/services.cfg`](file:///C:/Users/amits/OneDrive/Desktop/Devopsca3/nagios/services.cfg):
+1. **Set your Alert Email** (Line 23):
+   ```cfg
+   email                           your_actual_email@gmail.com
+   ```
+2. **Set Monitored Server Address** (Line 38):
+   - Leave `address 127.0.0.1` if Nagios is installed on the same server.
+   - Or replace with `address YOUR_AZURE_PUBLIC_IP` if Nagios is running on your local machine / WSL.
+
+#### How Alert Notifications Work:
+- **`notifications_enabled 1`**: Enables active email dispatching.
+- **`notification_options w,u,c,r`**:
+  - `c` (Critical): Triggers when the website or backend fails.
+  - `r` (Recovery): Triggers when the service comes back online.
+- **`notification_interval 30`**: Re-alerts every 30 minutes if the issue remains unresolved.
+
+---
+
+### File 4: `backend/.env` (Optional - Already Pre-configured)
 📁 Location: [`backend/`](file:///C:/Users/amits/OneDrive/Desktop/Devopsca3/backend/)
 
 The RAWG API key is already configured in the code. If you wish to use your own free key from [rawg.io/apidocs](https://rawg.io/apidocs), update:
@@ -235,6 +256,29 @@ sudo systemctl status gamebot
 # Check Nginx status
 sudo systemctl status nginx
 ```
+
+---
+
+### 4. How to Test & Simulate a Nagios Alert (Demo)
+
+To demonstrate Nagios alert notifications to your professor or evaluator:
+
+1. **Simulate a Failure (Trigger Critical Alert)**:
+   ```bash
+   ssh -i ~/.ssh/id_rsa azureuser@<YOUR_AZURE_PUBLIC_IP>
+   sudo systemctl stop gamebot
+   ```
+   - Nagios will detect `/health` is unreachable.
+   - The check transitions from **OK** to **CRITICAL**.
+   - Nagios triggers a **CRITICAL Service Alert** notification!
+
+2. **Simulate Service Recovery (Trigger Recovery Alert)**:
+   ```bash
+   sudo systemctl start gamebot
+   ```
+   - Nagios re-checks the endpoint and detects HTTP 200 with status `"UP"`.
+   - The check transitions back to **OK**.
+   - Nagios triggers a **RECOVERY Service Alert** notification!
 
 ---
 

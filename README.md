@@ -192,25 +192,33 @@ ansible-playbook -i inventory.ini deploy.yml
 
 ---
 
-## 8. Stage 3: Nagios Monitoring Configuration
+## 8. Stage 3: Nagios Monitoring & Notification Alerts
 
-Nagios monitors two critical checks defined in `nagios/services.cfg`:
+Nagios monitors two critical checks defined in `nagios/services.cfg` with **automated alert notifications enabled**:
 1. **Website HTTP Check**: Verifies that Nginx and the React frontend return HTTP 200 on port 80.
 2. **Backend Health Check**: Verifies that `http://127.0.0.1:5000/health` returns status `"UP"`.
+
+### Alert Notification Features:
+- **Alert Contact**: Configured in `gamebot-admin` contact object with recipient email.
+- **Triggers**: Sends email alerts when a service enters `CRITICAL` or `WARNING` state, and delivers a `RECOVERY` alert once the service is restored.
+- **Renotification Interval**: Resends notification every 30 minutes if the service stays down.
 
 ### Applying Configuration to Nagios:
 On your monitoring host (or local Ubuntu WSL environment):
 
 ```bash
-# 1. Copy services.cfg into Nagios configuration directory
+# 1. Edit nagios/services.cfg to set your alert email (line 23):
+# nano nagios/services.cfg
+
+# 2. Copy services.cfg into Nagios configuration directory
 sudo cp nagios/services.cfg /etc/nagios4/conf.d/gamebot.cfg
 
-# 2. If monitoring the remote Azure VM, update the address in gamebot.cfg to your Azure public IP
+# 3. If monitoring the remote Azure VM, update address in gamebot.cfg to your Azure public IP
 
-# 3. Verify Nagios configuration syntax
+# 4. Verify Nagios configuration syntax
 sudo nagios4 -v /etc/nagios4/nagios.cfg
 
-# 4. Restart Nagios service
+# 5. Restart Nagios service
 sudo systemctl restart nagios4
 ```
 
