@@ -10,7 +10,7 @@
   vars:
     app_dir: "/var/www/gamebot"
     repo_url: "https://github.com/Amitsingh9693/Devopsca3.git"
-    git_branch: "master"
+    git_branch: "main"
     backend_port: 5000
     rawg_api_key: "ae1cc50a0ccd4a0da6d2c7da5f14f98f"
     mongodb_uri: "mongodb://127.0.0.1:27017/game-recommendations"
@@ -74,23 +74,36 @@
         group: www-data
         mode: '0755'
 
-    # - name: 4.1 Clone or pull latest application code from GitHub
-    #   ansible.builtin.git:
-    #     repo: "{{ repo_url }}"
-    #     dest: "{{ app_dir }}"
-    #     version: "{{ git_branch }}"
-    #     force: yes
-    #   ignore_errors: yes
-    #   register: git_clone_result
+    - name: 4.0 Mark application directory as safe for Git
+      ansible.builtin.command:
+        cmd: "git config --global --replace-all safe.directory {{ app_dir }}"
+      changed_when: false
 
-    # - name: 4.2 Fallback copy local repository files if git clone fails
-    #   ansible.builtin.copy:
-    #     src: "{{ playbook_dir }}/../"
-    #     dest: "{{ app_dir }}/"
-    #     owner: www-data
-    #     group: www-data
-    #     mode: '0755'
-    #   when: git_clone_result is failed
+    - name: 4.1 Clone or pull latest application code from GitHub
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ app_dir }}"
+        version: "{{ git_branch }}"
+        force: yes
+      ignore_errors: yes
+      register: git_clone_result
+
+    - name: 4.2 Package local backend and frontend if git clone fails
+      delegate_to: localhost
+      become: no
+      ansible.builtin.command:
+        cmd: >
+          tar --exclude='node_modules' --exclude='dist' --exclude='.env'
+          -czf /tmp/gamebot-src.tar.gz -C "{{ playbook_dir }}/.." backend frontend
+      when: git_clone_result is failed
+
+    - name: 4.3 Fallback extract local repository files if git clone fails
+      ansible.builtin.unarchive:
+        src: /tmp/gamebot-src.tar.gz
+        dest: "{{ app_dir }}"
+        owner: www-data
+        group: www-data
+      when: git_clone_result is failed
 
     # -------------------------------------------------------------------------
     # Task 5: Install backend dependencies & configure .env
@@ -128,6 +141,14 @@
         cmd: npm run build
         chdir: "{{ app_dir }}/frontend"
       changed_when: false
+
+    - name: 6.2 Ensure www-data owns application files
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: www-data
+        group: www-data
+        recurse: yes
 
     # -------------------------------------------------------------------------
     # Task 7: Configure Nginx to serve frontend and proxy API requests
@@ -234,11 +255,10 @@
         status_code: 200
         return_content: yes
       register: health_check
-      retries: 3
-      delay: 2
-      until: health_check.status == 200
-      ignore_errors: yes
+      retries: 5
+      delay: 3
+      until: health_check.status is defined and health_check.status == 200
 
     - name: 9.3 Display final deployment status
       ansible.builtin.debug:
-        msg: "Deployment complete! Application active with Node.js {{ node_ver.stdout }}."
+        msg: "Deployment complete! Application active with Node.js {{ node_ver.stdout }}. Health: {{ health_check.content }}"
