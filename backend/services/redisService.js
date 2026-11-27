@@ -5,7 +5,7 @@ const CACHE_EXPIRATION = 3600;
 
 const getCachedData = async (key) => {
   const client = getRedisClient();
-  if (!client || !client.isOpen) return null;
+  if (!client || !client.isReady) return null;
 
   try {
     const data = await client.get(key);
@@ -18,7 +18,7 @@ const getCachedData = async (key) => {
 
 const setCachedData = async (key, data) => {
   const client = getRedisClient();
-  if (!client || !client.isOpen) return;
+  if (!client || !client.isReady) return;
 
   try {
     await client.setEx(key, CACHE_EXPIRATION, JSON.stringify(data));

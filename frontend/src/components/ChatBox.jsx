@@ -1,33 +1,47 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
-const ChatBox = ({ messages }) => {
+const ChatBox = ({ messages, isTyping = false }) => {
   const messagesEndRef = useRef(null);
 
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isTyping]);
 
   return (
-    <div className="flex-1 h-[400px] max-h-[400px] overflow-y-auto p-4 mb-5 rounded-xl bg-gray-50/70 scroll-smooth">
-      {messages.map((msg, index) => (
-        <div 
-          key={index} 
-          className={`max-w-[80%] mb-4 p-3 rounded-2xl relative animate-in slide-in-from-bottom-2 duration-300 text-sm leading-relaxed ${
-            msg.sender === 'bot' 
-              ? 'bg-primary-light text-white rounded-bl-sm self-start shadow-sm' 
-              : 'bg-primary text-white rounded-br-sm ml-auto shadow-sm'
-          }`}
-        >
-          <p>{msg.text}</p>
-          <span className="block text-[0.65rem] opacity-80 mt-1 text-right">
-            {msg.time}
-          </span>
+    <div className="h-56 overflow-y-auto p-3 mb-4 rounded-[12px] bg-[#07080d] border border-[#eef0f5]/[0.08] space-y-2">
+      {messages.map((msg, index) => {
+        const isBot = msg.sender === 'bot';
+        return (
+          <div
+            key={index}
+            className={`flex items-baseline justify-between gap-3 px-3 py-2 rounded-[8px] text-[13px] leading-5 animate-enter ${
+              isBot
+                ? 'bg-[#11141c] text-[#eef0f5] border border-[#eef0f5]/[0.06]'
+                : 'bg-[#1a1e28] text-[#eef0f5] border border-[#eef0f5]/[0.08]'
+            }`}
+          >
+            <div className="min-w-0">
+              <span className="font-mono text-[11px] text-[#7a8296] mr-2">
+                {isBot ? 'sys' : 'you'}
+              </span>
+              <span className={isBot ? 'text-[#eef0f5]' : 'text-[#a3a9b8]'}>
+                {msg.text}
+              </span>
+            </div>
+            <span className="font-mono text-[11px] text-[#7a8296] tabular-nums shrink-0">
+              {msg.time}
+            </span>
+          </div>
+        );
+      })}
+
+      {isTyping && (
+        <div className="flex items-center gap-2 px-3 py-2 rounded-[8px] bg-[#11141c] border border-[#eef0f5]/[0.06] text-[13px] text-[#a3a9b8]">
+          <span className="font-mono text-[11px] text-[#7a8296]">sys</span>
+          <span>Querying catalog</span>
         </div>
-      ))}
+      )}
+
       <div ref={messagesEndRef} />
     </div>
   );

@@ -20,7 +20,7 @@ connectRedis();
 app.get(['/health', '/api/health'], (req, res) => {
   const mongoStatus = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
   const redisClient = getRedisClient();
-  const redisStatus = (redisClient && redisClient.isOpen) ? 'connected' : 'disconnected';
+  const redisStatus = (redisClient && redisClient.isReady) ? 'connected' : 'disconnected';
 
   const isHealthy = true; // Service is running and responding
   res.status(200).json({

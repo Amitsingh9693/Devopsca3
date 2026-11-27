@@ -25,13 +25,14 @@
         update_cache: yes
         cache_valid_time: 3600
 
-    - name: 1.1 Install system utilities (git, curl, ufw)
+    - name: 1.1 Install system utilities (git, curl, ufw, redis-server)
       ansible.builtin.apt:
         name:
           - curl
           - git
           - ufw
           - build-essential
+          - redis-server
         state: present
 
     # -------------------------------------------------------------------------
@@ -73,23 +74,23 @@
         group: www-data
         mode: '0755'
 
-    - name: 4.1 Clone or pull latest application code from GitHub
-      ansible.builtin.git:
-        repo: "{{ repo_url }}"
-        dest: "{{ app_dir }}"
-        version: "{{ git_branch }}"
-        force: yes
-      ignore_errors: yes
-      register: git_clone_result
+    # - name: 4.1 Clone or pull latest application code from GitHub
+    #   ansible.builtin.git:
+    #     repo: "{{ repo_url }}"
+    #     dest: "{{ app_dir }}"
+    #     version: "{{ git_branch }}"
+    #     force: yes
+    #   ignore_errors: yes
+    #   register: git_clone_result
 
-    - name: 4.2 Fallback copy local repository files if git clone fails
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../"
-        dest: "{{ app_dir }}/"
-        owner: www-data
-        group: www-data
-        mode: '0755'
-      when: git_clone_result is failed
+    # - name: 4.2 Fallback copy local repository files if git clone fails
+    #   ansible.builtin.copy:
+    #     src: "{{ playbook_dir }}/../"
+    #     dest: "{{ app_dir }}/"
+    #     owner: www-data
+    #     group: www-data
+    #     mode: '0755'
+    #   when: git_clone_result is failed
 
     # -------------------------------------------------------------------------
     # Task 5: Install backend dependencies & configure .env
@@ -207,8 +208,14 @@
         daemon_reload: yes
 
     # -------------------------------------------------------------------------
-    # Task 9: Start and enable Nginx and the backend service
+    # Task 9: Start and enable Redis, Nginx and the backend service
     # -------------------------------------------------------------------------
+    - name: 9.0 Start and enable Redis service
+      ansible.builtin.systemd:
+        name: redis-server
+        state: started
+        enabled: yes
+
     - name: 9. Start and enable gamebot backend service
       ansible.builtin.systemd:
         name: gamebot

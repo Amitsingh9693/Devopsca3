@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const rawgService = require('../services/rawgService');
 const redisService = require('../services/redisService');
 const History = require('../models/History');
@@ -71,8 +72,8 @@ const getRecommendations = async (req, res) => {
   const { sessionId, genres, platforms, tags } = req.body;
 
   try {
-    // 1. Save filter history if sessionId is provided
-    if (sessionId) {
+    // 1. Save filter history if sessionId is provided and MongoDB is connected
+    if (sessionId && mongoose.connection.readyState === 1) {
       try {
         await History.create({
           sessionId,

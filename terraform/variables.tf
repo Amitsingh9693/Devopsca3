@@ -1,35 +1,29 @@
 # =============================================================================
-# Terraform Variables - Microsoft Azure Infrastructure Inputs
+# Terraform Variables - Amazon Web Services (AWS) Infrastructure Inputs
 # =============================================================================
 
-variable "azure_location" {
-  description = "The Azure region where resources will be created"
+variable "aws_region" {
+  description = "The AWS region where resources will be provisioned"
   type        = string
-  default     = "eastus"
+  default     = "us-east-1"
 }
 
-variable "resource_group_name" {
-  description = "The name of the Azure Resource Group"
+variable "instance_type" {
+  description = "The EC2 instance type (e.g. t2.micro or t3.micro)"
   type        = string
-  default     = "rg-gamebot-devops"
+  default     = "t3.micro"
 }
 
-variable "vm_name" {
-  description = "The name of the Ubuntu Virtual Machine"
+variable "ami_id" {
+  description = "Optional custom AMI ID for Ubuntu 24.04 LTS. If empty, latest official Canonical AMI is used"
   type        = string
-  default     = "gamebot-vm"
+  default     = ""
 }
 
-variable "vm_size" {
-  description = "The Azure Virtual Machine SKU size (e.g. Standard_B1s or Standard_B2s)"
+variable "key_name" {
+  description = "The name of the AWS EC2 SSH key pair"
   type        = string
-  default     = "Standard_B1s"
-}
-
-variable "admin_username" {
-  description = "Administrator username for SSH access to the Linux VM"
-  type        = string
-  default     = "azureuser"
+  default     = "gamebot-key"
 }
 
 variable "ssh_public_key_path" {
@@ -39,7 +33,13 @@ variable "ssh_public_key_path" {
 }
 
 variable "admin_ip_cidr" {
-  description = "Your IP address in CIDR notation for SSH access (e.g. 203.0.113.4/32 or 0.0.0.0/0)"
+  description = "Administrator IP address in CIDR notation for SSH access (e.g. 203.0.113.4/32 or 0.0.0.0/0)"
   type        = string
   default     = "0.0.0.0/0"
+}
+
+variable "root_volume_size" {
+  description = "Root EBS storage volume size in GB"
+  type        = number
+  default     = 30
 }

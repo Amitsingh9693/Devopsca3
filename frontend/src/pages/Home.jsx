@@ -1,102 +1,102 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Bot, Tags, Monitor, Hash, Gamepad2, RotateCcw, Lock, Search, AlertTriangle } from 'lucide-react';
+import { Tags, Monitor, Hash, Gamepad2, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import DeveloperInfo from '../components/DeveloperInfo';
 import ChatBox from '../components/ChatBox';
 import FilterSection from '../components/FilterSection';
 import RecommendationCard from '../components/RecommendationCard';
 import { getGenres, getPlatforms, getTags, getRecommendations } from '../services/api';
 
+const formatTime = () =>
+  new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
 const Home = () => {
   const [sessionId] = useState(uuidv4());
-  
+
   const [genres, setGenres] = useState([]);
   const [platforms, setPlatforms] = useState([]);
   const [allTags, setAllTags] = useState([]);
-  
+  const [filtersLoading, setFiltersLoading] = useState(true);
+
   const [filters, setFilters] = useState({ genres: [], platforms: [], tags: [] });
-  const [messages, setMessages] = useState([]);
-  
+  const [messages, setMessages] = useState(() => [
+    {
+      text: 'Select genres, platforms, or tags below to query the catalog',
+      sender: 'bot',
+      time: formatTime(),
+    },
+  ]);
+
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
-  
+
   const totalFilters = filters.genres.length + filters.platforms.length + filters.tags.length;
   const isLocked = totalFilters === 0;
 
-  const addBotMessage = (text) => {
-    setMessages(prev => [...prev, { text, sender: 'bot', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
-  };
-
-  const addUserMessage = (text) => {
-    setMessages(prev => [...prev, { text, sender: 'user', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }]);
+  const appendMessage = (sender, text) => {
+    setMessages((prev) => [...prev, { text, sender, time: formatTime() }]);
   };
 
   useEffect(() => {
-    addBotMessage("Hey there, gamer! 👋 I'm GameGuru, your personal game recommendation bot.");
-    addBotMessage("I can help you discover amazing games based on your preferences. Let's get started!");
-    addBotMessage("First, please select some filters to unlock the recommendation feature.");
-    
     const fetchInitialData = async () => {
       try {
         const [genresData, platformsData, tagsData] = await Promise.all([
           getGenres(),
           getPlatforms(),
-          getTags()
+          getTags(),
         ]);
         setGenres(genresData.results || []);
         setPlatforms(platformsData.results || []);
         setAllTags(tagsData.results || []);
       } catch (error) {
-        console.error("Failed to load filter data", error);
-        addBotMessage("Sorry, I had trouble loading filters. Please make sure the backend is running.");
+        console.error('Failed to load filter data', error);
+        appendMessage('bot', 'Could not load filter options. Verify the backend is reachable.');
+      } finally {
+        setFiltersLoading(false);
       }
     };
-    
+
     fetchInitialData();
   }, []);
 
   const handleToggleFilter = (type, id, name) => {
-    setFilters(prev => {
+    setFilters((prev) => {
       const currentList = prev[type];
       const isSelected = currentList.includes(id);
-      
-      let newList;
-      if (isSelected) {
-        newList = currentList.filter(itemId => itemId !== id);
-        addUserMessage(`Removed ${name} from ${type}`);
-      } else {
-        newList = [...currentList, id];
-        addUserMessage(`Added ${name} to ${type}`);
-      }
-      
+
+      const newList = isSelected
+        ? currentList.filter((itemId) => itemId !== id)
+        : [...currentList, id];
+
+      appendMessage('user', `${isSelected ? 'Removed' : 'Added'} ${name}`);
       return { ...prev, [type]: newList };
     });
   };
 
   const handleGetRecommendations = async () => {
-    if (isLocked) return;
-    
+    if (isLocked || loading) return;
+
     setLoading(true);
     setSearched(true);
     setRecommendations([]);
-    
+
     try {
       const data = await getRecommendations(sessionId, filters);
       const results = data.results || [];
-      
       setRecommendations(results);
-      
+
       if (results.length > 0) {
-        const genreText = filters.genres.length > 0 ? `${filters.genres.length} genre(s)` : 'any genre';
-        const platformText = filters.platforms.length > 0 ? `${filters.platforms.length} platform(s)` : 'any platform';
-        addBotMessage(`Here are some recommendations (${genreText}, ${platformText}):`);
+        appendMessage(
+          'bot',
+          `Loaded ${results.length} games across ${totalFilters} active filter${totalFilters === 1 ? '' : 's'}`
+        );
       } else {
-        addBotMessage("Sorry, I couldn't find any games matching your current filters. Try adjusting your preferences.");
+        appendMessage('bot', 'No games matched those filters. Remove a filter and search again.');
       }
     } catch (error) {
-      console.error("Error fetching recommendations", error);
-      addBotMessage("Sorry, I had trouble finding games. Please try again later.");
+      console.error('Error fetching recommendations', error);
+      appendMessage('bot', 'Catalog request failed. Try again in a moment.');
     } finally {
       setLoading(false);
     }
@@ -106,125 +106,172 @@ const Home = () => {
     setFilters({ genres: [], platforms: [], tags: [] });
     setRecommendations([]);
     setSearched(false);
-    addBotMessage('Filters have been reset. What would you like to try now?');
+    appendMessage('bot', 'Filters cleared');
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 relative">
-      <DeveloperInfo />
-      
-      <header className="text-center mb-10 animate-in fade-in slide-in-from-top-4 duration-700">
-        <h1 className="text-primary text-4xl md:text-5xl font-bold mb-3 flex items-center justify-center gap-4">
-          <Bot size={40} className="text-primary" />
-          Game
-        </h1>
-        <p className="text-text-light text-lg max-w-2xl mx-auto">
-          Your personal gaming assistant that helps you discover perfect games tailored to your taste
-        </p>
+    <div className="min-h-screen flex flex-col">
+      {/* Quiet Top Bar */}
+      <header className="h-14 border-b border-[#eef0f5]/[0.08] bg-[#0b0d14]">
+        <div className="max-w-[1440px] h-full mx-auto px-4 sm:px-6 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-[8px] bg-[#11141c] border border-[#eef0f5]/[0.08] flex items-center justify-center text-[#eef0f5]">
+              <Gamepad2 size={18} strokeWidth={1.5} />
+            </div>
+            <span className="text-base font-semibold tracking-tight text-[#eef0f5]">
+              GameGuru
+            </span>
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-[#7a8296] ml-2 pl-3 border-l border-[#eef0f5]/[0.08]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
+              RAWG catalog
+            </span>
+          </div>
+
+          <DeveloperInfo />
+        </div>
       </header>
 
-      <div className="flex flex-col md:flex-row gap-8">
-        
-        {/* Left Column: Chat & Filters */}
-        <div className="flex-1 flex flex-col relative min-w-0">
-          <div className="bg-card-bg rounded-2xl shadow-lg p-6 flex flex-col flex-1 h-full border border-gray-100">
-            
-            <div className="flex items-center gap-3 mb-6 pb-4 border-b border-gray-100">
-              <img 
-                src="https://ui-avatars.com/api/?name=Game+Guru&background=6c5ce7&color=fff" 
-                alt="GameGuru" 
-                className="w-10 h-10 rounded-full shadow-sm"
-              />
-              <h3 className="text-xl font-bold text-primary">GameGuru</h3>
-              <div className="w-2.5 h-2.5 bg-success rounded-full ml-auto shadow-sm shadow-success/40" title="Online"></div>
+      {/* Main App Shell */}
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Rail: Preference Log & Filters */}
+          <aside className="lg:col-span-4 bg-[#11141c] rounded-[16px] border border-[#eef0f5]/[0.08] p-4 sm:p-5">
+            <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#eef0f5]/[0.08]">
+              <div>
+                <h1 className="text-base font-medium text-[#eef0f5]">Game finder</h1>
+                <p className="text-xs text-[#7a8296] mt-0.5">
+                  Combine genres, platforms, and tags
+                </p>
+              </div>
+              <span className="font-mono text-xs text-[#a3a9b8] tabular-nums">
+                {totalFilters} selected
+              </span>
             </div>
 
-            <ChatBox messages={messages} />
+            <ChatBox messages={messages} isTyping={loading} />
 
-            <FilterSection 
-              title="Genres" icon={Tags} options={genres} 
-              selectedIds={filters.genres} onToggle={handleToggleFilter} type="genres" 
-            />
-            
-            <FilterSection 
-              title="Platforms" icon={Monitor} options={platforms} 
-              selectedIds={filters.platforms} onToggle={handleToggleFilter} type="platforms" 
-            />
-            
-            <FilterSection 
-              title="Popular Tags" icon={Hash} options={allTags} 
-              selectedIds={filters.tags} onToggle={handleToggleFilter} type="tags" 
+            <FilterSection
+              title="Genres"
+              icon={Tags}
+              options={genres}
+              selectedIds={filters.genres}
+              onToggle={handleToggleFilter}
+              type="genres"
+              loading={filtersLoading}
             />
 
-            <div className="flex gap-4 mt-6 pt-4 sticky bottom-0 bg-gradient-to-t from-white via-white to-transparent pb-2 z-10">
-              <button 
+            <FilterSection
+              title="Platforms"
+              icon={Monitor}
+              options={platforms}
+              selectedIds={filters.platforms}
+              onToggle={handleToggleFilter}
+              type="platforms"
+              loading={filtersLoading}
+            />
+
+            <FilterSection
+              title="Tags"
+              icon={Hash}
+              options={allTags}
+              selectedIds={filters.tags}
+              onToggle={handleToggleFilter}
+              type="tags"
+              loading={filtersLoading}
+            />
+
+            {/* Primary & Secondary Actions */}
+            <div className="flex gap-2 pt-3 mt-4 border-t border-[#eef0f5]/[0.08]">
+              <button
+                type="button"
                 onClick={handleGetRecommendations}
                 disabled={isLocked || loading}
-                className={`flex-1 py-4 px-6 font-bold rounded-xl flex items-center justify-center gap-2 transition-all duration-300 relative overflow-hidden group ${
-                  isLocked 
-                    ? 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-80' 
-                    : 'bg-primary text-white hover:bg-primary-light hover:shadow-lg hover:-translate-y-1'
+                className={`flex-1 h-10 px-4 rounded-[8px] text-sm font-medium flex items-center justify-center gap-2 transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6]/60 ${
+                  isLocked || loading
+                    ? 'bg-[#1a1e28] text-[#7a8296] border border-[#eef0f5]/[0.06] cursor-not-allowed'
+                    : 'bg-[#eef0f5] text-[#0b0d14] hover:bg-white cursor-pointer'
                 }`}
               >
-                {isLocked ? <Lock size={20} /> : <Gamepad2 size={20} className="group-hover:animate-bounce" />}
-                {loading ? 'Searching...' : 'Get Recommendations'}
+                <Search size={16} strokeWidth={1.5} />
+                <span>{loading ? 'Searching' : 'Get recommendations'}</span>
               </button>
-              
-              <button 
+
+              <button
+                type="button"
                 onClick={handleReset}
                 disabled={isLocked && !searched}
-                className={`flex-1 py-4 px-6 font-bold rounded-xl flex items-center justify-center gap-2 transition-all duration-300 ${
-                  (isLocked && !searched)
-                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
-                    : 'bg-secondary text-white hover:bg-pink-500 hover:shadow-lg hover:-translate-y-1'
+                className={`h-10 px-3.5 rounded-[8px] text-sm font-medium flex items-center justify-center gap-1.5 border transition-[background-color,color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3b82f6]/60 ${
+                  isLocked && !searched
+                    ? 'bg-[#11141c] text-[#7a8296]/50 border-[#eef0f5]/[0.06] cursor-not-allowed'
+                    : 'bg-[#1a1e28] text-[#a3a9b8] border-[#eef0f5]/[0.08] hover:text-[#eef0f5] hover:bg-[#222734] cursor-pointer'
                 }`}
               >
-                <RotateCcw size={20} /> Reset
+                <RotateCcw size={16} strokeWidth={1.5} />
+                <span>Reset</span>
               </button>
             </div>
-          </div>
-        </div>
+          </aside>
 
-        {/* Right Column: Recommendations */}
-        <div className="flex-1 min-w-0">
-          <div className="bg-transparent h-full">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-bold text-primary">Your Recommendations</h2>
-              <div className="bg-primary-light text-white px-3 py-1 rounded-full text-sm font-medium shadow-sm">
-                {recommendations.length} games
+          {/* Right Workspace: Game Catalog Results */}
+          <section className="lg:col-span-8 min-w-0">
+            <div className="flex items-baseline justify-between mb-4 pb-3 border-b border-[#eef0f5]/[0.08]">
+              <div>
+                <h2 className="text-[28px] leading-[1.15] tracking-[-0.02em] font-medium text-[#eef0f5]">
+                  Recommendations
+                </h2>
+                <p className="text-sm text-[#a3a9b8] mt-1">
+                  Top-rated titles ordered by community rating
+                </p>
               </div>
+              <span className="font-mono text-xs text-[#7a8296] tabular-nums">
+                {recommendations.length} results
+              </span>
             </div>
 
             {loading ? (
-              <div className="flex flex-col items-center justify-center py-20 text-primary h-64 bg-card-bg rounded-2xl shadow-sm border border-gray-100">
-                <div className="w-12 h-12 border-4 border-primary-light/30 border-t-primary rounded-full animate-spin mb-4"></div>
-                <p className="font-medium text-lg animate-pulse">Searching our game database...</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-[#11141c] border border-[#eef0f5]/[0.08] rounded-[12px] overflow-hidden h-80 flex flex-col"
+                  >
+                    <div className="h-44 skeleton-surface" />
+                    <div className="p-4 space-y-3 flex-1">
+                      <div className="h-4 w-3/4 rounded-[6px] skeleton-surface" />
+                      <div className="h-3 w-1/2 rounded-[6px] skeleton-surface" />
+                      <div className="h-12 w-full rounded-[6px] skeleton-surface" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : recommendations.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                {recommendations.map(game => (
-                  <RecommendationCard key={game.id} game={game} />
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {recommendations.map((game, idx) => (
+                  <RecommendationCard key={game.id} game={game} index={idx} />
                 ))}
               </div>
             ) : (
-              <div className="flex flex-col items-center justify-center py-20 text-text-light text-center bg-card-bg rounded-2xl shadow-sm border border-gray-100 h-64">
-                {searched ? (
-                  <>
-                    <Search size={48} className="mb-4 text-primary-light opacity-50" />
-                    <p className="text-lg max-w-sm">No games found matching your filters. Try different preferences.</p>
-                  </>
-                ) : (
-                  <>
-                    <Lock size={48} className="mb-4 text-primary-light opacity-50" />
-                    <p className="text-lg max-w-sm">Select at least one filter to unlock recommendations</p>
-                  </>
-                )}
+              <div className="flex flex-col items-center justify-center py-20 px-6 text-center bg-[#11141c] rounded-[16px] border border-[#eef0f5]/[0.08] min-h-96">
+                <div className="w-10 h-10 rounded-[10px] bg-[#1a1e28] border border-[#eef0f5]/[0.08] flex items-center justify-center mb-4 text-[#7a8296]">
+                  {searched ? (
+                    <Search size={18} strokeWidth={1.5} />
+                  ) : (
+                    <SlidersHorizontal size={18} strokeWidth={1.5} />
+                  )}
+                </div>
+                <h3 className="text-base font-medium text-[#eef0f5] mb-1">
+                  {searched ? 'No matching titles' : 'No filters selected'}
+                </h3>
+                <p className="text-sm text-[#a3a9b8] max-w-sm">
+                  {searched
+                    ? 'Remove one or more filters on the left and run the search again.'
+                    : 'Choose at least one genre, platform, or tag on the left to load recommendations.'}
+                </p>
               </div>
             )}
-          </div>
+          </section>
         </div>
-
-      </div>
+      </main>
     </div>
   );
 };

@@ -4,7 +4,11 @@ let redisClient;
 
 const connectRedis = async () => {
   redisClient = createClient({
-    url: process.env.REDIS_URL
+    url: process.env.REDIS_URL,
+    disableOfflineQueue: true,
+    socket: {
+      reconnectStrategy: (retries) => Math.min(retries * 500, 5000)
+    }
   });
 
   redisClient.on('error', (err) => console.error('Redis Client Error', err));
